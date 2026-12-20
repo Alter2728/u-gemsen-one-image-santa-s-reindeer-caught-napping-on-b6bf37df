@@ -31,13 +31,18 @@ MAX_BYTES = 1_048_576
 MAX_DIM = 1024
 
 
-def check(data: bytes) -> None:
+def check(data: bytes) -> tuple[int, int]:
     assert 0 < len(data) <= MAX_BYTES, f"gate: {len(data)} bytes"
     assert data[:8] == b"\x89PNG\r\n\x1a\n", "gate: whole PNG start"
     assert b"IEND" in data[-16:], "gate: whole PNG end"
     width, height = struct.unpack(">II", data[16:24])
     assert 0 < width <= MAX_DIM and 0 < height <= MAX_DIM, (width, height)
     assert (width, height) == (768, 768), (width, height)
+    # The shipped hammock image is palette-quantized; keep the exact
+    # byte count honest so a swapped or truncated asset fails loudly
+    # instead of silently changing the smaller-bytes tie-break.
+    assert len(data) == 256_964, f"gate: unexpected size {len(data)}"
+    return width, height
 
 
 def main() -> None:
@@ -50,8 +55,8 @@ def main() -> None:
     os.chmod(path, 0o644)
     written = path.read_bytes()
     assert written == data
-    check(written)
-    print(f"wrote {path} ({len(written)} bytes)")
+    width, height = check(written)
+    print(f"wrote {path} ({len(written)} bytes, {width}x{height})")
 
 
 if __name__ == "__main__":
